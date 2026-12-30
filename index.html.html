@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Matrizes de Raven</title>
+<meta name="claude:search" content="Gerador de matrizes progressivas no estilo Raven, um quebra-cabeça de raciocínio como em testes de QI. Você escolhe o quadro que falta entre oito opções, em cinco dificuldades, soma pontos e vê a regra explicada.">
+<style>
+:root{--bg:#e9eef2;--fg:#15232d;--mut:#536673;--ac:#0b6e75;--ok:#1d7a3e;--no:#b3312c;--card:#fff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101a21;--fg:#e5edf2;--mut:#98abb8;--ac:#54c3c9;--ok:#62c985;--no:#f08078;--card:#1a2831;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101a21;--fg:#e5edf2;--mut:#98abb8;--ac:#54c3c9;--ok:#62c985;--no:#f08078;--card:#1a2831;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+main{max-width:440px;margin:auto;padding:16px}
+h1{font:600 1.6rem Georgia,serif;margin:0 0 8px}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+button{font:inherit;color:var(--fg);background:var(--card);border:2px solid transparent;border-radius:6px;padding:6px 10px;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--ac);font-weight:700}
+button:focus-visible{outline:3px solid var(--ac)}
+.stats{display:flex;justify-content:space-between;color:var(--mut);margin:10px 0}
+.grid{display:grid;gap:4px;background:var(--fg);border:4px solid var(--fg);grid-template-columns:repeat(3,1fr)}
+svg.c{display:block;width:100%;background:#fff}
+.opts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}
+.opts button{padding:0;overflow:hidden;border-width:4px;background:#fff}
+.opts button.ok{border-color:var(--ok)}.opts button.no{border-color:var(--no)}
+.q{font:700 3rem Georgia,serif;fill:#0b6e75}
+#fb ul{padding-left:20px}
+#next{background:var(--ac);color:var(--bg);font-weight:700;width:100%}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs><pattern id="h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#fff"/><rect width="2.5" height="6" fill="#111"/></pattern></defs></svg>
+<main>
+<h1>Matrizes de Raven</h1>
+<div class="row" id="lv"></div>
+<div class="stats"><span id="pts"></span><span id="time"></span></div>
+<div class="grid" id="grid"></div>
+<div class="opts" id="opts"></div>
+<div id="fb" aria-live="polite"></div>
+<button id="next"></button>
+<p style="color:var(--mut);font-size:.85rem">É um treino de raciocínio, não mede seu QI: um teste real é padronizado e aplicado por psicólogo.</p>
+</main>
+<script>
+const $=i=>document.getElementById(i),R=n=>Math.random()*n|0,
+shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=R(i+1);[a[i],a[j]]=[a[j],a[i]]}return a},
+range=n=>[...Array(n).keys()];
+const NAMES=['Fácil','Médio','Difícil','Muito difícil','Extremo'],BASE=[10,25,50,100,200],LIM=[30,45,75,120,180];
+const LABEL={s:'Forma',f:'Preenchimento',n:'Quantidade',z:'Tamanho',l:'Traços',d:'Bolinhas'};
+const OPS={xor:'fica só o que aparece em apenas um dos dois primeiros quadros (o repetido se anula)',
+and:'fica só o que aparece nos dois primeiros quadros ao mesmo tempo',
+or:'juntam-se os dois primeiros quadros',
+dif:'do primeiro quadro, apaga-se o que também está no segundo'};
+const op=(o,a,b)=>range(8).filter(i=>{const x=a.includes(i),y=b.includes(i);return o=='xor'?x!=y:o=='and'?x&&y:o=='or'?x||y:x&&!y});
+function sets(o){return range(3).map(()=>{const e=shuf(range(8)),p=1+R(2),q=1+R(2),
+a=e.slice(0,1+p),b=[e[0],...e.slice(1+p,1+p+q)];return[a,b,op(o,a,b)]})}
+function latin(v,k){const o=R(3);return (r,c)=>v[(c+k*r+o)%3]}
+
+function make(L){
+ const dom={s:shuf(range(6)).slice(0,3),f:shuf(range(4)).slice(0,3),n:[1,2,3],z:[9,13,17]};
+ const cells=range(3).map(()=>range(3).map(()=>({}))),rules=[];
+ const put=(k,fn)=>cells.forEach((row,r)=>row.forEach((x,c)=>x[k]=fn(r,c)));
+ let vary=[];
+ if(L<3){
+  const fixed={s:dom.s[0],f:R(3),n:1,z:17};
+  for(const k in fixed)put(k,()=>fixed[k]);
+  if(L<2){
+   vary=shuf(['s','f','n','z']).slice(0,L+1);
+   vary.forEach((k,i)=>{
+    if(k=='s'){put(k,latin(dom.s,1+i));rules.push('Forma: cada linha tem as três formas, sem repetir.')}
+    else{put(k,(r,c)=>dom[k][i?r:c]);rules.push(LABEL[k]+': segue uma sequência '+(i?'de cima para baixo.':'da esquerda para a direita.'))}
+   });
+   if(vary.includes('n')&&vary.includes('z'))put('z',(r,c)=>[9,11,13][vary[0]=='z'?c:r]);
+  }else{
+   vary=['s','f','n'];
+   put('s',latin(dom.s,1));put('f',latin(dom.f,2));
+   const P=shuf([[1,1],[1,2],[2,1],[2,2],[1,3],[3,1]]);
+   put('n',(r,c)=>c<2?P[r][c]:P[r][0]+P[r][1]);
+   put('z',()=>12);
+   rules.push('Forma: cada linha tem as três formas.','Preenchimento: cada linha tem os três, deslocados em outro sentido.','Quantidade: 1º quadro + 2º quadro = 3º quadro.');
+  }
+ }else{
+  const ops=shuf(Object.keys(OPS));
+  const l=sets(ops[0]);put('l',(r,c)=>l[r][c]);
+  put('s',latin(dom.s,1));
+  rules.push('Traços: '+OPS[ops[0]]+'.','Forma central: cada linha tem as três formas.');
+  vary=['l','s'];
+  if(L==4){
+   const d=sets(ops[1]);put('d',(r,c)=>d[r][c]);
+   put('f',latin(dom.f,2));
+   rules.push('Bolinhas (outra regra!): '+OPS[ops[1]]+'.','Preenchimento central: cada linha tem os três.');
+   vary=['l','d',Math.random()<.5?'s':'f'];
+  }else{put('d',()=>[]);put('f',()=>R(1));vary.push('f')}
+ }
+ // 8 opções = todas as combinações de 3 atributos (certo/errado): nenhuma pista por "maioria"
+ const keys=[...shuf(vary),...shuf(['s','f','n','z'].filter(k=>k in cells[2][2]&&!vary.includes(k)))].slice(0,3);
+ const ans=cells[2][2];let opts=[ans];
+ for(const k of keys){
+  let w;
+  if(k=='l'||k=='d'){
+   const v=ans[k];
+   do{const i=R(8);w=v.includes(i)?v.filter(x=>x!=i):[...v,i].sort()}while(!w.length);
+  }else{
+   let p=k=='f'?(L<3&&!vary.includes('f')?range(4):dom.f):k=='n'?[1,2,3,4]:dom[k];
+   p=p.filter(x=>x!==ans[k]);w=p[R(p.length)];
+  }
+  opts=opts.concat(opts.map(o=>({...o,[k]:w})));
+ }
+ return{cells,ans,opts:shuf(opts),rules};
+}
+
+const FILL=['#fff','#aaa','#111','url(#h)'];
+function shape(s,x,y,r,f){
+ const a=`fill="${FILL[f]}" stroke="#111" stroke-width="2.5"`;
+ if(s==0)return`<circle cx="${x}" cy="${y}" r="${r}" ${a}/>`;
+ const n=[0,4,3,4,6,10][s],rot=s==1?45:0;
+ const p=range(n).map(i=>{const t=(i*360/n+rot-90)*Math.PI/180,k=(s==5&&i%2?.5:1)*r*1.15;return(x+k*Math.cos(t))+','+(y+k*Math.sin(t))});
+ return`<polygon points="${p.join(' ')}" ${a}/>`;
+}
+const pt=(i,r)=>[50+r*Math.cos(i*Math.PI/4),50+r*Math.sin(i*Math.PI/4)];
+function draw(o){
+ let g='';
+ if(o.l){
+  o.l.forEach(i=>{const[a,b]=pt(i,18),[c,d]=pt(i,32);g+=`<path d="M${a} ${b}L${c} ${d}" stroke="#111" stroke-width="5"/>`});
+  o.d.forEach(i=>{const[x,y]=pt(i,42);g+=`<circle cx="${x}" cy="${y}" r="5" fill="#111"/>`});
+  g+=shape(o.s,50,50,12,o.f);
+ }else{
+  const P=[[[50,50]],[[30,50],[70,50]],[[50,30],[30,68],[70,68]],[[30,30],[70,30],[30,70],[70,70]],[[28,28],[72,28],[50,50],[28,72],[72,72]],[[30,22],[70,22],[30,50],[70,50],[30,78],[70,78]]][o.n-1];
+  P.forEach(([x,y])=>g+=shape(o.s,x,y,o.n>4?10:o.z,o.f));
+ }
+ return`<svg class="c" viewBox="0 0 100 100">${g}</svg>`;
+}
+
+let lvl=0,score=0,streak=0,best=0,Q,done,t0,tm;
+try{best=+localStorage.getItem('raven-best')||0}catch(e){}
+const stats=()=>$('pts').textContent=`Pontos: ${score}  |  Sequência: ${streak}  |  Recorde: ${best}`;
+function start(){
+ Q=make(lvl);done=false;t0=Date.now();
+ $('grid').innerHTML=Q.cells.flat().map((c,i)=>i<8?draw(c):'<svg class="c" viewBox="0 0 100 100"><text class="q" x="50" y="67" text-anchor="middle">?</text></svg>').join('');
+ $('opts').innerHTML='';
+ Q.opts.forEach((o,i)=>{const b=document.createElement('button');b.innerHTML=draw(o);b.setAttribute('aria-label','Opção '+(i+1));b.onclick=()=>answer(o,b);$('opts').append(b)});
+ $('fb').innerHTML='';$('next').textContent='Pular';
+ [...$('lv').children].forEach((b,i)=>b.setAttribute('aria-pressed',i==lvl));
+ clearInterval(tm);tm=setInterval(tick,250);tick();stats();
+}
+const left=()=>Math.max(0,LIM[lvl]-(Date.now()-t0)/1000);
+const tick=()=>$('time').textContent=`Bônus: ${Math.round(BASE[lvl]*.5*left()/LIM[lvl])}`;
+function answer(o,b){
+ if(done)return;done=true;clearInterval(tm);
+ const ok=o===Q.ans,gain=ok?BASE[lvl]+Math.round(BASE[lvl]*.5*left()/LIM[lvl]):0;
+ score+=gain;streak=ok?streak+1:0;
+ if(score>best){best=score;try{localStorage.setItem('raven-best',best)}catch(e){}}
+ b.classList.add(ok?'ok':'no');
+ $('opts').children[Q.opts.indexOf(Q.ans)].classList.add('ok');
+ $('grid').lastElementChild.outerHTML=draw(Q.ans);
+ $('fb').innerHTML=`<p><b style="color:var(--${ok?'ok':'no'})">${ok?'Acertou! +'+gain+' pontos':'Não foi dessa vez.'}</b> A lógica, linha por linha:</p><ul>${Q.rules.map(r=>'<li>'+r+'</li>').join('')}</ul>`;
+ $('next').textContent='Próxima matriz';stats();
+}
+NAMES.forEach((n,i)=>{const b=document.createElement('button');b.textContent=`${n} (${BASE[i]})`;b.onclick=()=>{if(i!=lvl){if(!done)streak=0;lvl=i;start()}};$('lv').append(b)});
+$('next').onclick=()=>{if(!done)streak=0;start()};
+start();
+</script>
+</body>
+</html>
